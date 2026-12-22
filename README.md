@@ -17,6 +17,10 @@ Le site local est accessible sur `http://localhost:5173/Cyril-Salamite/`. `npm r
 
 GitHub Actions lance les mêmes vérifications sur les pull requests et les pushs sur `main`.
 
+## Publication sur GitHub Pages
+
+Après validation d’un push sur `main`, GitHub Actions publie le build vérifié sur `gh-pages` et contrôle la révision servie. Pour publier manuellement depuis `frontend/`, `npm run deploy` exécute `npm run build` via `predeploy`, puis publie `dist`.
+
 ## Circuit 3D
 
 L’expérience kart ouvre les mêmes rubriques que le portfolio dans une vue plein écran. Le circuit utilise deux ressources CC0 de Poly Haven. [Asphalt Track](https://polyhaven.com/a/asphalt_track) · [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy)

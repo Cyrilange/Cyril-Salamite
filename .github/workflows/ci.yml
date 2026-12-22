@@ -31,3 +31,72 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Lint, typecheck, build and test
         run: npm run check
+      - name: Save tested site for deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: portfolio-build
+          path: frontend/.test-dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    name: Publish to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      pages: write
+    concurrency:
+      group: portfolio-github-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: portfolio-build
+          path: ${{ runner.temp }}/portfolio-build
+      - name: Update the publishing branch
+        id: update
+        run: |
+          current=$(git -C pages ls-remote origin refs/heads/main | cut -f1)
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo 'A newer revision of main is available. Skipping publication.'
+            exit 0
+          fi
+
+          test -s "$RUNNER_TEMP/portfolio-build/index.html"
+          rsync -a --delete --exclude=.git --exclude=CNAME "$RUNNER_TEMP/portfolio-build/" pages/
+          touch pages/.nojekyll
+          printf '%s\n' "$GITHUB_SHA" > pages/revision.txt
+          git -C pages config user.name 'github-actions[bot]'
+          git -C pages config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C pages add --all
+          if ! git -C pages diff --cached --quiet; then
+            git -C pages commit -m "Publish ${GITHUB_SHA:0:7}"
+            git -C pages push origin HEAD:gh-pages
+          fi
+          echo 'current=true' >> "$GITHUB_OUTPUT"
+      - name: Request the Pages build
+        if: steps.update.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Confirm the public revision
+        if: steps.update.outputs.current == 'true'
+        run: |
+          for attempt in {1..36}; do
+            if [ "$(curl -fsSL --max-time 8 -H 'Cache-Control: no-cache' "https://cyrilange.github.io/Cyril-Salamite/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA" ]; then
+              echo "GitHub Pages is serving ${GITHUB_SHA:0:7}."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'GitHub Pages has not served the expected revision.' >&2
+          exit 1

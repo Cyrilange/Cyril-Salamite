@@ -17,4 +17,4 @@ Le thème Tailwind CSS est défini dans `frontend/src/index.css`. Les liens du m
 
 ## Hébergement
 
-Le site utilise le préfixe `/Cyril-Salamite/` de GitHub Pages. Les tests valident ce chemin. Le déploiement continu sera mis en place lors de la migration vers Vercel.
+Le site utilise le préfixe `/Cyril-Salamite/` de GitHub Pages. Les tests valident ce chemin. Le job de publication envoie le build vérifié sur `gh-pages` après un push sur `main`. La migration vers Vercel est prévue ultérieurement.
