@@ -3,14 +3,14 @@ const experiences = [
     title: "Blockchain Support Service",
     company: "Binance",
     period: "Dec 2022 – Dec 2023",
-    desc: "Resolved complex technical issues in high-volume environment, Investigated system and API-related problems, Communicated technical solutions to non-technical users ,Developed strong debugging and analytical skills",
+    desc: "Investigated system and API issues in a high-volume support environment and explained technical solutions to non-technical users.",
     tags: ["Blockchain", "Web3", "Support"],
   },
   {
     title: "Mobile Frontend Developer",
-    company: "AISpeak",
+    company: "Aispoken",
     period: "Apr 2025 – Sep 2025",
-    desc: "Developing reusable components for large-scale React Native applications, Collaborating closely with UI/UX teams  to ensure seamless project management and delivery, Writing and maintaining automated tests using Jest to ensure code quality and reliability, Debugging and resolving issues promptly to enhance application performance and user experience",
+    desc: "Built reusable React Native components alongside the design team, wrote automated tests with Jest, and resolved issues affecting the mobile experience.",
     tags: ["React Native", "Mobile", "UI/UX"],
   },
   {
@@ -34,7 +34,7 @@ const projects = [
     title: "RAG Against the Machine",
     company: "42 Project",
     period: "Applied AI",
-    desc: "A question-answering tool for the vLLM documentation and source code. SQLite FTS5 retrieves relevant passages, and a local Qwen3 model generates answers grounded in those passages on CPU.",
+    desc: "Built a question-answering tool for vLLM documentation and source code. It retrieves passages with SQLite FTS5 and generates answers grounded in those sources with a local Qwen3 model on CPU.",
     tags: ["Python", "RAG", "SQLite FTS5", "Qwen3"],
     link: "https://github.com/Cyrilange/RAG-against-the-machine",
   },
@@ -47,10 +47,18 @@ const projects = [
     link: "https://github.com/Cyrilange/TokenZswap",
   },
   {
+    title: "Camagru",
+    company: "42 Project",
+    period: "Full-Stack",
+    desc: "Built a photo-editing and sharing app with webcam capture, PNG overlays, server-side image rendering, and an email-verified public gallery.",
+    tags: ["JavaScript", "Node.js", "MariaDB", "Docker"],
+    link: "https://github.com/Cyrilange/Camagru",
+  },
+  {
     title: "Kamachasi Invercion",
     company: "Kamachasi",
     period: "Frontend",
-    desc: "Single application page with input for receving email, it simulate a demand of a micro credit , once the mail is send the owner of the compagny can check the data of the user",
+    desc: "A single-page site that collects microcredit enquiries and sends applicants’ details to the business by email.",
     tags: ["Mail", "javascript", "vercel"],
     link: "https://kamachasi-inversionnes.vercel.app/",
   },
@@ -63,14 +71,6 @@ const projects = [
     link: "https://github.com/Cyrilange/Transcendence",
   },
   {
-    title: "Camagru",
-    company: "42 Project",
-    period: "Full-Stack",
-    desc: "Full-stack web application built with React, Node.js (Express), and Docker, social webcam photo like.",
-    tags: ["javascript", "Css", "Html", "Node.js", "Docker"],
-    link: "https://github.com/Cyrilange/Camagru",
-  },
-  {
     title: "Minishell",
     company: "42 Project",
     period: "C",
@@ -81,9 +81,9 @@ const projects = [
   {
     title: "Tokenizer",
     company: "42 Project",
-    period: "solidity",
-    desc: "Developed a token with the ERC20 standart protocole.",
-    tags: ["solidity", "foundry", "wallet", "react"],
+    period: "Solidity",
+    desc: "Implemented an ERC-20 token in Solidity.",
+    tags: ["Solidity", "Foundry", "React"],
     link: "https://github.com/Cyrilange/Tokenizer",
   },
   {
@@ -103,6 +103,27 @@ function Tags({ tags }: { tags: string[] }) {
 export default function Resume() {
   return (
     <>
+      <section className="portfolio-section" aria-labelledby="projects">
+        <h2 id="projects" className="section-title" tabIndex={-1}>Selected projects</h2>
+        <ul className="divide-y divide-line border-t border-line">
+          {projects.map(({ title, company, period, desc, tags, link }) => (
+            <li className="work-entry" key={title}>
+              <div>
+                <h3 className="entry-title">
+                  <a className="project-link" href={link} target="_blank" rel="noopener noreferrer">
+                    {title}
+                  </a>
+                </h3>
+                <p className="mt-1 text-sm font-medium text-muted">{company} · {period}</p>
+              </div>
+              <div>
+                <p className="leading-relaxed text-muted">{desc}</p>
+                <Tags tags={tags} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="portfolio-section" aria-labelledby="experience">
         <h2 id="experience" className="section-title" tabIndex={-1}>Experience</h2>
         <ol className="divide-y divide-line border-t border-line">
@@ -118,23 +139,6 @@ export default function Resume() {
             </li>
           ))}
         </ol>
-      </section>
-      <section className="portfolio-section" aria-labelledby="projects">
-        <h2 id="projects" className="section-title" tabIndex={-1}>Projects</h2>
-        <ul className="divide-y divide-line border-t border-line">
-          {projects.map(({ title, company, period, desc, tags, link }) => (
-            <li className="py-5" key={title}>
-              <h3 className="entry-title">
-                <a className="project-link" href={link} target="_blank" rel="noopener noreferrer">
-                  {title}
-                </a>
-              </h3>
-              <p className="mt-1 text-sm font-medium text-muted">{company} · {period}</p>
-              <p className="mt-3 leading-relaxed text-muted">{desc}</p>
-              <Tags tags={tags} />
-            </li>
-          ))}
-        </ul>
       </section>
     </>
   )

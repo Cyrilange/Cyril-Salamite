@@ -17,30 +17,27 @@ test('loads the production site and its favicon', async ({ page }) => {
   expect(image.headers()['content-type']).toContain('image/png')
 })
 
-test('navigates to each section on the portfolio page', async ({ page }) => {
+test('keeps the normal portfolio and its contact link accessible before opening the kart', async ({ page }) => {
   await page.goto('./')
-  const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'ready')
-  const sections = [
-    { name: 'About', hash: '#about' },
-    { name: 'Experience', hash: '#experience' },
-    { name: 'Projects', hash: '#projects' },
-  ]
+  await expect(page.getByText(/^I help you automate reporting/)).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  for (const { name, hash } of sections) {
-    await navigation.getByRole('link', { name, exact: true }).click()
-    await expect(page).toHaveURL(`./${hash}`)
-    await expect(page.locator(hash)).toBeInViewport()
-    await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'location')
-    await page.getByRole('link', { name: 'Back to map' }).click()
-    await expect(page).toHaveURL('./#map')
-    await expect(page.getByRole('heading', { name: 'Cyril Salamite' })).toBeInViewport()
-  }
+  const navigation = page.getByRole('navigation', { name: 'Main' })
+  await navigation.getByRole('link', { name: 'Work' }).click()
+  await expect(page).toHaveURL('./#projects')
+  await expect(page.getByRole('heading', { name: 'Selected projects' })).toBeInViewport()
+  await navigation.getByRole('link', { name: 'Contact' }).click()
+  await expect(page).toHaveURL('./#contact')
+  await expect(page.getByRole('link', { name: 'Email me' })).toBeInViewport()
 })
 
-test('fills the first screen with the circuit and its navigation', async ({ page }) => {
+test('fills the screen in kart mode and keeps its controls usable at 320 pixels', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('./')
-  const kart = page.locator('[data-kart-scene]')
+  await page.getByRole('link', { name: 'Explore by kart' }).click()
+
+  const mode = page.getByRole('dialog', { name: 'Explore the portfolio by kart' })
+  const kart = mode.locator('[data-kart-scene]')
   await expect(kart).toHaveAttribute('data-status', 'ready')
   await expect(kart).toBeInViewport({ ratio: 0.99 })
   const bounds = await kart.boundingBox()
@@ -48,60 +45,76 @@ test('fills the first screen with the circuit and its navigation', async ({ page
   expect(bounds?.width).toBe(viewport?.width)
   expect(bounds?.height).toBe(viewport?.height)
 
-  const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  for (const link of await navigation.getByRole('link').all()) {
-    await expect(link).toBeInViewport({ ratio: 1 })
-    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  const controls = mode.getByRole('navigation', { name: 'Kart destinations' })
+  await expect(controls.getByRole('button')).toHaveCount(4)
+  for (const button of await controls.getByRole('button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 })
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
   }
+  await expect(mode.getByRole('button', { name: 'Exit kart' })).toBeInViewport()
 })
 
-test('opens the selected section when the kart arrives', async ({ page }) => {
-  await page.goto('./')
-  const kart = page.locator('[data-kart-scene]')
+test('drives to Experience and opens it inside the same kart mode', async ({ page }) => {
+  await page.goto('./#map')
+  const mode = page.getByRole('dialog', { name: 'Explore the portfolio by kart' })
+  const kart = mode.locator('[data-kart-scene]')
   await expect(kart).toHaveAttribute('data-stop', 'start')
 
-  await page.evaluate(() => {
-    window.addEventListener('hashchange', () => {
-      const kart = document.querySelector<HTMLElement>('[data-kart-scene]')
-      if (kart) document.body.dataset.stopOnNavigation = kart.dataset.stop
-    }, { once: true })
-  })
+  await mode.getByRole('button', { name: 'Experience', exact: true }).click()
+  await expect(mode.getByRole('status')).toHaveText('Driving to Experience')
+  await expect(mode.getByRole('heading', { name: 'Experience', exact: true })).toHaveCount(0)
+  await expect(kart).toHaveAttribute('data-stop', 'experience')
+  await expect(page).toHaveURL('./#map')
+  const panel = mode.getByRole('complementary', { name: 'Experience' })
+  await expect(panel.getByRole('heading', { name: 'Experience', exact: true })).toBeFocused()
+  await expect(panel.getByText('Venty', { exact: true })).toBeVisible()
+  await expect(mode.getByRole('button', { name: 'Exit kart' })).toBeVisible()
 
-  const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await navigation.getByRole('link', { name: 'Projects', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Driving to Projects')
-  await expect(kart).toHaveAttribute('data-stop', 'projects')
-  await expect(page).toHaveURL('./#projects')
-  await expect(page.locator('body')).toHaveAttribute('data-stop-on-navigation', 'projects')
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeFocused()
+  await panel.getByRole('button', { name: 'Back to circuit' }).click()
+  await expect(panel).toBeHidden()
+  await expect(mode.getByRole('button', { name: 'Experience', exact: true })).toBeFocused()
+  await expect(page).toHaveURL('./#map')
+  await expect(kart).toHaveAttribute('data-stop', 'experience')
+  await mode.getByRole('button', { name: 'Exit kart' }).click()
+  await expect(mode).toHaveCount(0)
+  await expect(page).toHaveURL('./#top')
 })
 
-test('opens a stop from the keyboard with reduced motion', async ({ page }) => {
+test('opens contact in kart mode with reduced motion and returns to the circuit with Escape', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('./')
-  const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'ready')
-  await navigation.getByRole('link', { name: 'Experience', exact: true }).press('Enter')
-  await expect(page).toHaveURL('./#experience')
-  await expect(page.getByRole('heading', { name: 'Experience', exact: true })).toBeFocused()
-  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-stop', 'experience')
+  await page.goto('./#map')
+  const mode = page.getByRole('dialog', { name: 'Explore the portfolio by kart' })
+  const kart = mode.locator('[data-kart-scene]')
+  await expect(kart).toHaveAttribute('data-status', 'ready')
+  await mode.getByRole('button', { name: 'Contact', exact: true }).press('Enter')
+  const contact = mode.getByRole('complementary', { name: 'Let’s work together' })
+  await expect(contact.getByRole('link', { name: 'Email me' })).toHaveAttribute('href', /^mailto:.+@.+$/)
+  await expect(kart).toHaveAttribute('data-stop', 'contact')
+  await expect(page).toHaveURL('./#map')
+  await page.keyboard.press('Escape')
+  await expect(contact).toBeHidden()
+  await expect(mode).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(mode).toHaveCount(0)
 })
 
-test('keeps the portfolio navigable when WebGL is unavailable', async ({ page }) => {
+test('opens kart destinations when WebGL is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: () => null })
   })
-  await page.goto('./')
-  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'unavailable')
-  await expect(page.locator('[data-kart-scene]')).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Cyril Salamite' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Portfolio' }).getByRole('link', { name: 'Projects' }).click()
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeInViewport()
+  await page.goto('./#map')
+  const mode = page.getByRole('dialog', { name: 'Explore the portfolio by kart' })
+  await expect(mode.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'unavailable')
+  await expect(mode.locator('[data-kart-scene]')).toBeHidden()
+  await mode.getByRole('button', { name: 'Projects' }).click()
+  await expect(mode.getByRole('heading', { name: 'Selected projects' })).toBeInViewport()
+  await expect(page).toHaveURL('./#map')
 })
 
-test('opens a bookmarked section directly', async ({ page }) => {
+test('opens a bookmarked section directly in the normal portfolio', async ({ page }) => {
   await page.goto('./#projects')
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'Selected projects' })).toBeInViewport()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('shows the data analyst role and links to the two new projects', async ({ page }) => {
@@ -131,5 +144,5 @@ test('exposes the contact links in the footer', async ({ page }) => {
   await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
     'href', 'https://github.com/Cyrilange',
   )
-  await expect(footer.getByRole('link', { name: 'Email' })).toHaveAttribute('href', /^mailto:.+@.+$/)
+  await expect(footer.getByRole('link', { name: 'Email me' })).toHaveAttribute('href', /^mailto:.+@.+$/)
 })

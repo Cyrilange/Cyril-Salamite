@@ -17,6 +17,10 @@ Le site local est accessible sur `http://localhost:5173/Cyril-Salamite/`. `npm r
 
 GitHub Actions lance les mêmes vérifications sur les pull requests et les pushs sur `main`.
 
+## Circuit 3D
+
+L’expérience kart ouvre les mêmes rubriques que le portfolio dans une vue plein écran. Le circuit utilise deux ressources CC0 de Poly Haven. [Asphalt Track](https://polyhaven.com/a/asphalt_track) · [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy)
+
 ## Migration vers Vercel
 
 Lors de la migration, utiliser `frontend` comme répertoire racine, `npm run build` comme commande de build et `dist` comme répertoire de sortie. Adapter le préfixe Vite et les URL de partage au domaine Vercel, puis vérifier les liens directs et les ressources sur le déploiement de prévisualisation. Activer le déploiement continu après validation de la CI.

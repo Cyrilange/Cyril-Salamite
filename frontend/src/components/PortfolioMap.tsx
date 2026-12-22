@@ -1,25 +1,29 @@
-import { lazy, Suspense, useCallback, useRef, useState, type MouseEvent } from 'react'
-import { sections, type SectionId } from '../sections'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import KartPanel from './KartPanel'
+import { kartStops, type KartStopId } from './kart-stops'
 
 const KartScene = lazy(() => import('./KartScene'))
 
-export default function PortfolioMap({ section }: { section: SectionId | undefined }) {
+export default function PortfolioMap() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const navigation = useRef<HTMLElement>(null)
   const [ready, setReady] = useState(false)
-  const [destination, setDestination] = useState<SectionId>()
-  const pending = useRef<SectionId>(undefined)
+  const [destination, setDestination] = useState<KartStopId>()
+  const [stop, setStop] = useState<KartStopId>()
+  const pending = useRef<KartStopId>(undefined)
 
-  const arrive = useCallback((id: SectionId) => {
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+
+  const arrive = useCallback((id: KartStopId) => {
     if (pending.current !== id) return
 
     pending.current = undefined
     setDestination(undefined)
-    const heading = document.getElementById(id)
-    heading?.focus({ preventScroll: true })
-    if (window.location.hash === `#${id}`) {
-      heading?.scrollIntoView()
-    } else {
-      window.location.hash = id
-    }
+    setStop(id)
   }, [])
 
   const enableKart = useCallback(() => setReady(true), [])
@@ -29,46 +33,66 @@ export default function PortfolioMap({ section }: { section: SectionId | undefin
     if (pending.current) arrive(pending.current)
   }, [arrive])
 
-  function chooseStop(event: MouseEvent<HTMLAnchorElement>, id: SectionId) {
-    if (!ready || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-
-    event.preventDefault()
+  function chooseStop(id: KartStopId) {
+    setStop(undefined)
     pending.current = id
-    setDestination(id)
+    if (ready) setDestination(id)
+    else arrive(id)
+  }
+
+  function resumeCircuit() {
+    navigation.current?.querySelector<HTMLButtonElement>(`button[data-stop="${stop}"]`)?.focus()
+    setStop(undefined)
+  }
+
+  function closeMap() {
+    pending.current = undefined
+    dialog.current?.close()
+    window.location.hash = 'top'
   }
 
   return (
-    <header id="map" className="portfolio-map" aria-labelledby="map-title" tabIndex={-1}>
+    <dialog
+      ref={dialog}
+      id="map"
+      className="portfolio-map"
+      aria-labelledby="map-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (stop) resumeCircuit()
+        else closeMap()
+      }}
+    >
       <Suspense fallback={null}>
         <KartScene destination={destination} onReady={enableKart} onArrival={arrive} onUnavailable={useFallback} />
       </Suspense>
-      <div className="map-identity">
-        <h1 id="map-title">Cyril Salamite</h1>
-        <p>Data analyst &amp; full-stack developer</p>
-      </div>
+      <h2 id="map-title" className="sr-only">Explore the portfolio by kart</h2>
+      <button className="map-exit" type="button" onClick={closeMap}>Exit kart</button>
+      {stop && <KartPanel key={stop} stop={stop} onResume={resumeCircuit} />}
       <div className="map-controls">
-        <nav aria-label="Portfolio" className="map-navigation">
+        <nav ref={navigation} aria-label="Kart destinations" className="map-navigation">
           <ul>
-            {sections.map(({ id, label }) => (
+            {kartStops.map(({ id, label }) => (
               <li key={id}>
-                <a
-                  href={`#${id}`}
-                  aria-current={section === id ? 'location' : undefined}
+                <button
+                  type="button"
+                  data-stop={id}
                   data-destination={destination === id ? '' : undefined}
-                  onClick={(event) => chooseStop(event, id)}
+                  aria-current={stop === id ? 'location' : undefined}
+                  onClick={() => chooseStop(id)}
                 >
                   {label}
-                </a>
+                </button>
               </li>
             ))}
           </ul>
         </nav>
         {ready && (
           <p className="map-instruction" role="status">
-            {destination ? `Driving to ${sections.find(({ id }) => id === destination)?.label}` : 'Choose a destination'}
+            {destination ? `Driving to ${kartStops.find(({ id }) => id === destination)?.label}` : 'Choose a destination'}
           </p>
         )}
       </div>
-    </header>
+    </dialog>
   )
 }

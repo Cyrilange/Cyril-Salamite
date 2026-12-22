@@ -1,10 +1,16 @@
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, HemisphereLight,
-  InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera,
-  PlaneGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry,
+  Color, CylinderGeometry, DirectionalLight, DoubleSide, EquirectangularReflectionMapping,
+  Float32BufferAttribute, Fog, HemisphereLight, InstancedMesh, LatheGeometry, MathUtils, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry,
+  RepeatWrapping, Scene, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer,
+  type Material, type Texture,
 } from 'three'
-import { sections, type SectionId } from '../sections'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import asphaltUrl from '../assets/kart-asphalt.webp'
+import skyUrl from '../assets/kart-sky.hdr?url'
+import { createKart } from './kart-model'
+import { kartStops, type KartStopId } from './kart-stops'
 
 const track = new CatmullRomCurve3([
   new Vector3(-6.25, 0, 1.7),
@@ -20,18 +26,21 @@ const track = new CatmullRomCurve3([
   new Vector3(-6.45, 0, -1.65),
 ], true)
 
-const stops: Record<SectionId, number> = { about: 0.16, experience: 0.47, projects: 0.79 }
-const paint = { navy: 0x182637, blue: 0x486f98, coral: 0xf17861, paper: 0xf6e8d7, steel: 0x8aa2b9 }
+const stops: Record<KartStopId, number> = { about: 0.16, experience: 0.47, projects: 0.79, contact: 0.9 }
+const paint = { coral: 0xd4674c, slate: 0x4a6178, steel: 0x8aa2b9 }
 
-function ribbon(width: number, offset: number, height: number, color: number) {
+function ribbon(width: number, offset: number, height: number, material: MeshStandardMaterial) {
   const coordinates: number[] = []
   const faces: number[] = []
+  const uv: number[] = []
   const steps = 144
+  const pathLength = track.getLength()
   for (let index = 0; index <= steps; index++) {
     const point = track.getPointAt(index / steps)
     const tangent = track.getTangentAt(index / steps)
     for (const edge of [offset - width / 2, offset + width / 2]) {
       coordinates.push(point.x + tangent.z * edge, height, point.z - tangent.x * edge)
+      uv.push(edge / 2 + 0.5, (index / steps) * pathLength / 2)
     }
     const start = index * 2
     if (index < steps) faces.push(start, start + 1, start + 2, start + 1, start + 3, start + 2)
@@ -39,77 +48,77 @@ function ribbon(width: number, offset: number, height: number, color: number) {
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(coordinates, 3))
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geometry.setIndex(faces)
   geometry.computeVertexNormals()
-  return new Mesh(geometry, new MeshLambertMaterial({ color, side: DoubleSide }))
+  const strip = new Mesh(geometry, material)
+  strip.receiveShadow = true
+  return strip
 }
 
-function kart() {
-  const car = new Group()
-  const box = (width: number, height: number, length: number, color: number, y: number, z: number) => {
-    const mesh = new Mesh(new BoxGeometry(width, height, length), new MeshLambertMaterial({ color }))
-    mesh.position.set(0, y, z)
-    car.add(mesh)
-  }
-
-  box(0.78, 0.16, 1.23, paint.navy, 0.23, 0)
-  box(0.65, 0.23, 0.62, paint.coral, 0.34, 0.31)
-  box(0.32, 0.025, 0.48, paint.paper, 0.46, 0.34)
-  box(0.52, 0.27, 0.38, paint.blue, 0.41, -0.37)
-
-  const driver = new Mesh(new SphereGeometry(0.27, 16, 12), new MeshLambertMaterial({ color: paint.paper }))
-  driver.scale.set(0.86, 1, 0.93)
-  driver.position.set(0, 0.76, -0.15)
-  car.add(driver)
-
-  const visor = new Mesh(new SphereGeometry(0.18, 14, 8), new MeshLambertMaterial({ color: paint.navy }))
-  visor.scale.set(1, 0.57, 0.32)
-  visor.position.set(0, 0.77, 0.073)
-  car.add(visor)
-
-  const wheel = new CylinderGeometry(0.21, 0.21, 0.17, 16)
-  const tire = new MeshLambertMaterial({ color: 0x14202d })
-  const hub = new CylinderGeometry(0.089, 0.089, 0.18, 10)
-  const metal = new MeshLambertMaterial({ color: paint.steel })
-  for (const x of [-0.46, 0.46]) {
-    for (const z of [-0.43, 0.44]) {
-      const axle = new Group()
-      axle.add(new Mesh(wheel, tire), new Mesh(hub, metal))
-      axle.rotation.z = Math.PI / 2
-      axle.position.set(x, 0.215, z)
-      car.add(axle)
+function curbs() {
+  const segments = 118
+  const curb = new InstancedMesh(
+    new BoxGeometry(0.172, 0.045, 0.30),
+    new MeshStandardMaterial({ roughness: 0.81 }),
+    segments * 2,
+  )
+  const piece = new Object3D()
+  const colors = [new Color(0xdbd6c9), new Color(paint.coral)]
+  for (let index = 0; index < segments; index++) {
+    const position = index / segments
+    const point = track.getPointAt(position)
+    const tangent = track.getTangentAt(position)
+    piece.rotation.y = Math.atan2(tangent.x, tangent.z)
+    for (const side of [-1, 1]) {
+      const instance = index + (side === 1 ? segments : 0)
+      piece.position.set(point.x + tangent.z * side * 0.99, -0.003, point.z - tangent.x * side * 0.99)
+      piece.updateMatrix()
+      curb.setMatrixAt(instance, piece.matrix)
+      curb.setColorAt(instance, colors[Math.floor(index / 3) % 2])
     }
   }
+  curb.receiveShadow = true
+  return curb
+}
 
-  return car
+function terrainHeight(x: number, z: number) {
+  const distance = Math.hypot(x / 8.6, z / 5.85)
+  const edge = MathUtils.smoothstep(distance, 0.94, 2.8)
+  const ridge = 0.56 + 0.44 * Math.sin(x * 0.17 + z * 0.24) * Math.cos(z * 0.24 - x * 0.08)
+  return -0.075 + edge * ridge * 6.5
 }
 
 function landscape(scene: Scene) {
-  const ground = new Mesh(new PlaneGeometry(120, 120), new MeshLambertMaterial({ color: 0x687d83 }))
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.075
+  const terrain = new PlaneGeometry(115, 115, 105, 105)
+  terrain.rotateX(-Math.PI / 2)
+  const coordinates = terrain.getAttribute('position')
+  const colors: number[] = []
+  const meadow = new Color(0x5b6552)
+  const firFloor = new Color(0x35483e)
+  const rock = new Color(0x687579)
+  const shade = new Color()
+  for (let index = 0; index < coordinates.count; index++) {
+    const x = coordinates.getX(index)
+    const z = coordinates.getZ(index)
+    const height = terrainHeight(x, z)
+    coordinates.setY(index, height)
+    const variation = 0.5 + 0.5 * Math.sin(x * 0.85) * Math.cos(z * 0.91)
+    shade.copy(meadow).lerp(firFloor, variation).lerp(rock, MathUtils.smoothstep(height, 1.8, 5) * 0.8)
+    colors.push(shade.r, shade.g, shade.b)
+  }
+  terrain.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  terrain.computeVertexNormals()
+  const ground = new Mesh(terrain, new MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }))
+  ground.receiveShadow = true
   scene.add(ground)
 
-  const lake = new Mesh(new CircleGeometry(1, 42), new MeshLambertMaterial({ color: 0x577e98 }))
+  const lake = new Mesh(new CircleGeometry(1, 42), new MeshStandardMaterial({ color: 0x506f7e, metalness: 0.42, roughness: 0.29 }))
   lake.rotation.x = -Math.PI / 2
   lake.rotation.z = 0.24
   lake.scale.set(2.6, 1.28, 1)
   lake.position.set(1.4, -0.06, 0.35)
   scene.add(lake)
-
-  const hillGeometry = new ConeGeometry(1, 1, 7)
-  const hillColors = [0x6e8b99, 0x7d99a6, 0x88a4b0]
-  for (let index = 0; index < 17; index++) {
-    const angle = index * Math.PI * 2 / 17
-    const distance = 25 + (index % 3) * 5
-    const width = 8 + index % 4
-    const height = 4 + (index * 13 % 6)
-    const hill = new Mesh(hillGeometry, new MeshLambertMaterial({ color: hillColors[index % hillColors.length] }))
-    hill.scale.set(width, height, width)
-    hill.rotation.y = index * 0.9
-    hill.position.set(Math.cos(angle) * distance, height / 2 - 0.12, Math.sin(angle) * distance)
-    scene.add(hill)
-  }
 
   const route = track.getPoints(128)
   const treePlots: Array<{ x: number; z: number; height: number }> = []
@@ -121,30 +130,38 @@ function landscape(scene: Scene) {
       const z = row * 1.19 + Math.cos(column * 41 - row * 17) * 0.45
       const lakeDistance = ((x - 1.4) / 3.25) ** 2 + ((z - 0.35) / 1.85) ** 2
       if (lakeDistance < 1 || route.some((point) => (point.x - x) ** 2 + (point.z - z) ** 2 < 3.2)) continue
-      treePlots.push({ x, z, height: 0.7 + (noise + 0.2) * 0.65 })
+      treePlots.push({ x, z, height: 0.68 + (noise + 0.2) * 0.9 })
     }
   }
 
   const trunks = new InstancedMesh(
     new CylinderGeometry(0.055, 0.085, 0.45, 5),
-    new MeshLambertMaterial({ color: 0x40545a }),
+    new MeshStandardMaterial({ color: 0x554539, roughness: 0.9 }),
     treePlots.length,
   )
-  const crowns = new InstancedMesh(new ConeGeometry(0.37, 1.05, 6), new MeshLambertMaterial(), treePlots.length)
+  const needles = new LatheGeometry([
+    new Vector2(0, 0.2), new Vector2(0.3, 0.23), new Vector2(0.36, 0.32),
+    new Vector2(0.23, 0.53), new Vector2(0.29, 0.54), new Vector2(0.18, 0.74),
+    new Vector2(0.22, 0.75), new Vector2(0.12, 0.96), new Vector2(0.15, 0.97),
+    new Vector2(0.01, 1.27),
+  ], 11)
+  const crowns = new InstancedMesh(needles, new MeshStandardMaterial({ roughness: 0.94 }), treePlots.length)
   const tree = new Object3D()
-  const colors = [0x385b61, 0x466b69, 0x4e7273, 0x58777a]
+  const crownColors = [0x2d4943, 0x37534a, 0x3e5b4c, 0x435f53]
   treePlots.forEach(({ x, z, height }, index) => {
+    const base = terrainHeight(x, z)
     tree.scale.set(1, height, 1)
-    tree.position.set(x, height * 0.19, z)
+    tree.position.set(x, base + height * 0.19, z)
     tree.updateMatrix()
     trunks.setMatrixAt(index, tree.matrix)
     tree.scale.setScalar(height)
     tree.rotation.y = index * 0.69
-    tree.position.y = height * 0.65
+    tree.position.y = base
     tree.updateMatrix()
     crowns.setMatrixAt(index, tree.matrix)
-    crowns.setColorAt(index, new Color(colors[index % colors.length]))
+    crowns.setColorAt(index, new Color(crownColors[index % crownColors.length]))
   })
+  crowns.castShadow = true
   scene.add(trunks, crowns)
 }
 
@@ -155,21 +172,21 @@ function roadSign(label: string) {
   const context = sign.getContext('2d')
   if (!context) return null
 
-  context.fillStyle = '#e4ebf1'
+  context.fillStyle = '#1b344c'
   context.fillRect(0, 0, sign.width, sign.height)
-  context.strokeStyle = '#35516d'
+  context.strokeStyle = '#8296a8'
   context.lineWidth = 5
   context.strokeRect(12, 12, 424, 104)
   context.font = '700 54px system-ui, sans-serif'
-  context.fillStyle = '#192c42'
+  context.fillStyle = '#f2eee5'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillText(label, 224, 65)
 
   const texture = new CanvasTexture(sign)
   texture.colorSpace = SRGBColorSpace
-  const board = new Sprite(new SpriteMaterial({ map: texture }))
-  board.scale.set(2.42, 0.69, 1)
+  const board = new Sprite(new SpriteMaterial({ map: texture, toneMapped: false }))
+  board.scale.set(1.86, 0.53, 1)
   return board
 }
 
@@ -178,32 +195,42 @@ export function createKartScene(canvas: HTMLCanvasElement) {
   if (!context) return null
 
   const renderer = new WebGLRenderer({ canvas, context })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.12
+  renderer.shadowMap.type = PCFShadowMap
 
   const scene = new Scene()
-  scene.background = new Color(0xa6c0d0)
-  scene.fog = new Fog(0xa6c0d0, 16, 54)
+  scene.background = new Color(0x9db4c5)
+  scene.fog = new Fog(0x9db4c5, 23, 71)
   const camera = new PerspectiveCamera(55, 1, 0.08, 100)
 
-  const light = new DirectionalLight(0xfff0e2, 1.65)
-  light.position.set(-6, 10, 4)
-  scene.add(light, new HemisphereLight(0xe4f0ff, 0x354455, 1.45))
+  const light = new DirectionalLight(0xffe6ca, 2.4)
+  light.position.set(-9, 12, 4)
+  light.castShadow = true
+  light.shadow.mapSize.set(1024, 1024)
+  Object.assign(light.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 0.5, far: 32 })
+  light.shadow.normalBias = 0.014
+  scene.add(light, new HemisphereLight(0xe0edf8, 0x555644, 1.15))
   landscape(scene)
 
+  const shoulder = new MeshStandardMaterial({ color: 0x7e898e, roughness: 0.95, side: DoubleSide })
+  const asphalt = new MeshStandardMaterial({ color: 0x45535e, roughness: 0.89, side: DoubleSide })
+  const stripe = new MeshStandardMaterial({ color: 0xd7d8d0, roughness: 0.76, side: DoubleSide })
   scene.add(
-    ribbon(2.16, 0, -0.045, 0x81949c),
-    ribbon(1.77, 0, 0, 0x293f55),
-    ribbon(0.024, -0.73, 0.012, 0xa2b4bf),
-    ribbon(0.024, 0.73, 0.012, 0xa2b4bf),
+    ribbon(2.37, 0, -0.045, shoulder),
+    ribbon(2.08, 0, 0, asphalt),
+    ribbon(0.025, -0.85, 0.005, stripe),
+    ribbon(0.025, 0.85, 0.005, stripe),
+    curbs(),
   )
 
-  const checkpoints = sections.map(({ id, label }) => {
+  const checkpoints = kartStops.map(({ id, label }) => {
     const offset = stops[id]
     const point = track.getPointAt(offset)
     const tangent = track.getTangentAt(offset)
     const pin = new Mesh(
       new CylinderGeometry(0.055, 0.09, 1.35, 10),
-      new MeshLambertMaterial({ color: paint.steel }),
+      new MeshStandardMaterial({ color: paint.steel, metalness: 0.52, roughness: 0.45 }),
     )
     pin.position.set(point.x + tangent.z * 1.8, 0.67, point.z - tangent.x * 1.8)
     scene.add(pin)
@@ -216,7 +243,7 @@ export function createKartScene(canvas: HTMLCanvasElement) {
     return { id, pin, board }
   })
 
-  const car = kart()
+  const { car, wheels } = createKart()
   const shadow = new Mesh(
     new CircleGeometry(1, 24),
     new MeshBasicMaterial({ color: 0x101c27, transparent: true, opacity: 0.28, depthWrite: false }),
@@ -229,13 +256,21 @@ export function createKartScene(canvas: HTMLCanvasElement) {
   const rear = new Vector3()
   const look = new Vector3()
   let progress = 0.025
+  let lastProgress = progress
+  let distanceTravelled = 0
   let frame = 0
   let portrait = false
+  let kartScale = 1
+  let disposed = false
+  const textures = new Set<Texture>()
 
   const renderCar = () => {
     track.getPointAt(progress, car.position)
     track.getTangentAt(progress, direction)
     car.rotation.y = Math.atan2(direction.x, direction.z)
+    distanceTravelled += MathUtils.euclideanModulo(progress - lastProgress, 1) * track.getLength()
+    lastProgress = progress
+    for (const wheel of wheels) wheel.rotation.y = -distanceTravelled / (0.222 * kartScale)
     shadow.position.set(car.position.x, 0.016, car.position.z)
     shadow.rotation.z = -car.rotation.y
 
@@ -256,10 +291,13 @@ export function createKartScene(canvas: HTMLCanvasElement) {
     camera.aspect = width / height
     portrait = camera.aspect < 0.9
     camera.fov = portrait ? 65 : 55
-    const kartScale = portrait ? 0.84 : 1.04
+    kartScale = portrait ? 0.84 : 1.04
     car.scale.setScalar(kartScale)
     shadow.scale.set(kartScale * 0.58, kartScale * 0.79, 1)
     camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, portrait ? 1.35 : 1.65))
+    renderer.shadowMap.enabled = width >= 760 && !portrait
+    shadow.visible = !renderer.shadowMap.enabled
     renderer.setSize(width, height, false)
     renderCar()
   }
@@ -268,10 +306,36 @@ export function createKartScene(canvas: HTMLCanvasElement) {
   observer.observe(canvas)
   resize()
 
+  new TextureLoader().load(asphaltUrl, (texture) => {
+    if (disposed) { texture.dispose(); return }
+    textures.add(texture)
+    texture.colorSpace = SRGBColorSpace
+    texture.wrapS = RepeatWrapping
+    texture.wrapT = RepeatWrapping
+    texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4)
+    asphalt.color.setHex(0xffffff)
+    asphalt.map = texture
+    asphalt.bumpMap = texture
+    asphalt.bumpScale = 0.009
+    asphalt.needsUpdate = true
+    renderCar()
+  })
+
+  new HDRLoader().load(skyUrl, (texture) => {
+    if (disposed) { texture.dispose(); return }
+    textures.add(texture)
+    texture.mapping = EquirectangularReflectionMapping
+    scene.background = texture
+    scene.backgroundIntensity = 0.82
+    scene.environment = texture
+    scene.environmentIntensity = 0.48
+    renderCar()
+  })
+
   canvas.dataset.stop = 'start'
 
   return {
-    moveTo(section: SectionId, onArrival: (id: SectionId) => void) {
+    moveTo(section: KartStopId, onArrival: (id: KartStopId) => void) {
       cancelAnimationFrame(frame)
       for (const { id, pin } of checkpoints) {
         pin.material.color.setHex(id === section ? paint.coral : paint.steel)
@@ -308,14 +372,16 @@ export function createKartScene(canvas: HTMLCanvasElement) {
       frame = requestAnimationFrame(drive)
     },
     dispose() {
+      disposed = true
       cancelAnimationFrame(frame)
       observer.disconnect()
+      textures.forEach((texture) => texture.dispose())
       for (const { board } of checkpoints) {
         board?.material.map?.dispose()
         board?.material.dispose()
       }
       const geometries = new Set<BufferGeometry>()
-      const materials = new Set<MeshLambertMaterial>()
+      const materials = new Set<Material>()
       scene.traverse((object) => {
         if (object instanceof InstancedMesh) object.dispose()
         if (object instanceof Mesh) {

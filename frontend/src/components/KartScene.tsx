@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
-import type { SectionId } from '../sections'
 import { createKartScene } from './kart-scene'
+import type { KartStopId } from './kart-stops'
 
 type KartSceneProps = {
-  destination?: SectionId
+  destination?: KartStopId
   onReady: () => void
-  onArrival: (section: SectionId) => void
+  onArrival: (section: KartStopId) => void
   onUnavailable: () => void
 }
 
