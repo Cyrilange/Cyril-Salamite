@@ -1,10 +1,10 @@
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight,
-  InstancedMesh, MathUtils, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera, PlaneGeometry,
-  Scene, SphereGeometry, Vector3, WebGLRenderer,
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
+  CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, HemisphereLight,
+  InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera,
+  PlaneGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
-import { sections, type MapPositions, type SectionId } from '../sections'
+import { sections, type SectionId } from '../sections'
 
 const track = new CatmullRomCurve3([
   new Vector3(-6.25, 0, 1.7),
@@ -97,6 +97,20 @@ function landscape(scene: Scene) {
   lake.position.set(1.4, -0.06, 0.35)
   scene.add(lake)
 
+  const hillGeometry = new ConeGeometry(1, 1, 7)
+  const hillColors = [0x6e8b99, 0x7d99a6, 0x88a4b0]
+  for (let index = 0; index < 17; index++) {
+    const angle = index * Math.PI * 2 / 17
+    const distance = 25 + (index % 3) * 5
+    const width = 8 + index % 4
+    const height = 4 + (index * 13 % 6)
+    const hill = new Mesh(hillGeometry, new MeshLambertMaterial({ color: hillColors[index % hillColors.length] }))
+    hill.scale.set(width, height, width)
+    hill.rotation.y = index * 0.9
+    hill.position.set(Math.cos(angle) * distance, height / 2 - 0.12, Math.sin(angle) * distance)
+    scene.add(hill)
+  }
+
   const route = track.getPoints(128)
   const treePlots: Array<{ x: number; z: number; height: number }> = []
   for (let column = -12; column <= 12; column++) {
@@ -106,7 +120,7 @@ function landscape(scene: Scene) {
       const x = column * 1.32 + noise * 0.46
       const z = row * 1.19 + Math.cos(column * 41 - row * 17) * 0.45
       const lakeDistance = ((x - 1.4) / 3.25) ** 2 + ((z - 0.35) / 1.85) ** 2
-      if (lakeDistance < 1 || route.some((point) => (point.x - x) ** 2 + (point.z - z) ** 2 < 2.3)) continue
+      if (lakeDistance < 1 || route.some((point) => (point.x - x) ** 2 + (point.z - z) ** 2 < 3.2)) continue
       treePlots.push({ x, z, height: 0.7 + (noise + 0.2) * 0.65 })
     }
   }
@@ -134,7 +148,32 @@ function landscape(scene: Scene) {
   scene.add(trunks, crowns)
 }
 
-export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positions: MapPositions) => void) {
+function roadSign(label: string) {
+  const sign = document.createElement('canvas')
+  sign.width = 448
+  sign.height = 128
+  const context = sign.getContext('2d')
+  if (!context) return null
+
+  context.fillStyle = '#e4ebf1'
+  context.fillRect(0, 0, sign.width, sign.height)
+  context.strokeStyle = '#35516d'
+  context.lineWidth = 5
+  context.strokeRect(12, 12, 424, 104)
+  context.font = '700 54px system-ui, sans-serif'
+  context.fillStyle = '#192c42'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(label, 224, 65)
+
+  const texture = new CanvasTexture(sign)
+  texture.colorSpace = SRGBColorSpace
+  const board = new Sprite(new SpriteMaterial({ map: texture }))
+  board.scale.set(2.42, 0.69, 1)
+  return board
+}
+
+export function createKartScene(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null
 
@@ -142,7 +181,9 @@ export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positio
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
   const scene = new Scene()
-  const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 100)
+  scene.background = new Color(0xa6c0d0)
+  scene.fog = new Fog(0xa6c0d0, 16, 54)
+  const camera = new PerspectiveCamera(55, 1, 0.08, 100)
 
   const light = new DirectionalLight(0xfff0e2, 1.65)
   light.position.set(-6, 10, 4)
@@ -156,59 +197,71 @@ export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positio
     ribbon(0.024, 0.73, 0.012, 0xa2b4bf),
   )
 
-  const checkpoints = sections.map(({ id }) => {
+  const checkpoints = sections.map(({ id, label }) => {
     const offset = stops[id]
     const point = track.getPointAt(offset)
     const tangent = track.getTangentAt(offset)
     const pin = new Mesh(
-      new CylinderGeometry(0.09, 0.12, 0.38, 12),
+      new CylinderGeometry(0.055, 0.09, 1.35, 10),
       new MeshLambertMaterial({ color: paint.steel }),
     )
-    pin.position.set(point.x + tangent.z * 1.08, 0.2, point.z - tangent.x * 1.08)
+    pin.position.set(point.x + tangent.z * 1.8, 0.67, point.z - tangent.x * 1.8)
     scene.add(pin)
-    return { id, pin }
+    const board = roadSign(label)
+    if (board) {
+      board.position.copy(pin.position)
+      board.position.y = 1.56
+      scene.add(board)
+    }
+    return { id, pin, board }
   })
 
   const car = kart()
-  car.scale.setScalar(1.12)
-  scene.add(car)
+  const shadow = new Mesh(
+    new CircleGeometry(1, 24),
+    new MeshBasicMaterial({ color: 0x101c27, transparent: true, opacity: 0.28, depthWrite: false }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  scene.add(shadow, car)
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const direction = new Vector3()
+  const rear = new Vector3()
+  const look = new Vector3()
   let progress = 0.025
   let frame = 0
-  let direction = 1
+  let portrait = false
 
   const renderCar = () => {
-    const tangent = track.getTangentAt(progress).multiplyScalar(direction)
-    car.position.copy(track.getPointAt(progress))
-    car.rotation.y = Math.atan2(tangent.x, tangent.z)
+    track.getPointAt(progress, car.position)
+    track.getTangentAt(progress, direction)
+    car.rotation.y = Math.atan2(direction.x, direction.z)
+    shadow.position.set(car.position.x, 0.016, car.position.z)
+    shadow.rotation.z = -car.rotation.y
+
+    track.getTangentAt(MathUtils.euclideanModulo(progress - 0.012, 1), rear)
+    camera.position.copy(car.position).addScaledVector(rear, portrait ? -4.8 : -4.05)
+    camera.position.y = portrait ? 1.48 : 1.54
+
+    track.getPointAt(MathUtils.euclideanModulo(progress + 0.045, 1), look)
+    look.lerp(car.position, portrait ? 0.42 : 0.18)
+    look.y = 1.1
+    camera.lookAt(look)
     renderer.render(scene, camera)
   }
 
   const resize = () => {
     const { width, height } = canvas.getBoundingClientRect()
     if (!width || !height) return
-    const aspect = width / height
-    const portrait = aspect < 0.9
-    camera.position.set(portrait ? 13 : 1, 20, portrait ? 1.5 : 13)
-    camera.lookAt(0, 0, 0)
-    camera.updateMatrixWorld()
-    const halfHeight = portrait ? Math.max(8, 4.9 / aspect) : Math.max(5.45, 8.15 / aspect)
-    camera.left = -halfHeight * aspect
-    camera.right = halfHeight * aspect
-    camera.top = halfHeight
-    camera.bottom = -halfHeight
+    camera.aspect = width / height
+    portrait = camera.aspect < 0.9
+    camera.fov = portrait ? 65 : 55
+    const kartScale = portrait ? 0.84 : 1.04
+    car.scale.setScalar(kartScale)
+    shadow.scale.set(kartScale * 0.58, kartScale * 0.79, 1)
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
     renderCar()
-    const positions = {} as MapPositions
-    for (const { id, pin } of checkpoints) {
-      const projected = pin.position.clone().add(new Vector3(0, 0.7, 0)).project(camera)
-      const x = MathUtils.clamp((projected.x / 2 + 0.5) * width, 59, width - 59)
-      const y = MathUtils.clamp((0.5 - projected.y / 2) * height, 102, height - 57)
-      positions[id] = { x: x * 100 / width, y: y * 100 / height }
-    }
-    onPositions(positions)
   }
 
   const observer = new ResizeObserver(resize)
@@ -224,8 +277,7 @@ export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positio
         pin.material.color.setHex(id === section ? paint.coral : paint.steel)
       }
 
-      const remaining = MathUtils.euclideanModulo(stops[section] - progress + 0.5, 1) - 0.5
-      if (remaining !== 0) direction = Math.sign(remaining)
+      const remaining = MathUtils.euclideanModulo(stops[section] - progress, 1)
 
       const finish = () => {
         progress = stops[section]
@@ -241,7 +293,7 @@ export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positio
 
       const from = progress
       const started = performance.now()
-      const duration = 630 + Math.abs(remaining) * 1650
+      const duration = 700 + remaining * 3200
       const drive = (time: number) => {
         const elapsed = Math.min((time - started) / duration, 1)
         if (elapsed === 1) {
@@ -258,6 +310,10 @@ export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positio
     dispose() {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      for (const { board } of checkpoints) {
+        board?.material.map?.dispose()
+        board?.material.dispose()
+      }
       const geometries = new Set<BufferGeometry>()
       const materials = new Set<MeshLambertMaterial>()
       scene.traverse((object) => {

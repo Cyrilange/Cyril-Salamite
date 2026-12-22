@@ -92,7 +92,7 @@
   }
 
   .map-identity h1 {
-    font-size: clamp(1.95rem, 4.7vw, 4.25rem);
+    font-size: clamp(1.85rem, 4.2vw, 3.6rem);
     font-weight: 680;
     line-height: 1;
     letter-spacing: -0.055em;
@@ -104,34 +104,23 @@
     font-size: clamp(0.9rem, 1.65vw, 1.15rem);
   }
 
-  .map-navigation {
+  .map-controls {
     position: absolute;
-    inset: 0;
-    pointer-events: none;
+    right: 0.5rem;
+    bottom: max(1.1rem, env(safe-area-inset-bottom));
+    left: 0.5rem;
+    text-align: center;
   }
 
   .map-navigation ul {
-    position: absolute;
-    inset: 0;
     display: flex;
-    align-items: flex-end;
     justify-content: center;
     gap: clamp(0.35rem, 2vw, 1.25rem);
-    padding: 1.25rem 0.5rem;
-  }
-
-  .map-navigation li {
-    pointer-events: auto;
-  }
-
-  .map-navigation[data-placed="true"] li {
-    position: absolute;
-    translate: -50% -100%;
   }
 
   .map-navigation a {
     display: block;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.55rem 0.75rem;
     border: 1px solid #aebdcb;
     border-radius: 0.2rem;
@@ -144,6 +133,7 @@
   }
 
   .map-navigation a:hover,
+  .map-navigation a[data-destination],
   .map-navigation a[aria-current="location"] {
     border-color: #e8eef3;
     background: #294c70;
@@ -155,9 +145,7 @@
   }
 
   .map-instruction {
-    position: absolute;
-    bottom: 1.1rem;
-    left: clamp(1.15rem, 4vw, 4rem);
+    margin-top: 0.5rem;
     color: #f4f8fc;
     font-size: 0.925rem;
     font-weight: 600;

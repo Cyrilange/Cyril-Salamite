@@ -20,7 +20,7 @@ test('loads the production site and its favicon', async ({ page }) => {
 test('navigates to each section on the portfolio page', async ({ page }) => {
   await page.goto('./')
   const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(navigation).toHaveAttribute('data-placed', 'true')
+  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'ready')
   const sections = [
     { name: 'About', hash: '#about' },
     { name: 'Experience', hash: '#experience' },
@@ -38,7 +38,7 @@ test('navigates to each section on the portfolio page', async ({ page }) => {
   }
 })
 
-test('fills the first screen with the map and its menu stops', async ({ page }) => {
+test('fills the first screen with the circuit and its navigation', async ({ page }) => {
   await page.goto('./')
   const kart = page.locator('[data-kart-scene]')
   await expect(kart).toHaveAttribute('data-status', 'ready')
@@ -49,9 +49,9 @@ test('fills the first screen with the map and its menu stops', async ({ page }) 
   expect(bounds?.height).toBe(viewport?.height)
 
   const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(navigation).toHaveAttribute('data-placed', 'true')
   for (const link of await navigation.getByRole('link').all()) {
     await expect(link).toBeInViewport({ ratio: 1 })
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
   }
 })
 
@@ -68,7 +68,6 @@ test('opens the selected section when the kart arrives', async ({ page }) => {
   })
 
   const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(navigation).toHaveAttribute('data-placed', 'true')
   await navigation.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Driving to Projects')
   await expect(kart).toHaveAttribute('data-stop', 'projects')
@@ -81,7 +80,7 @@ test('opens a stop from the keyboard with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
   const navigation = page.getByRole('navigation', { name: 'Portfolio' })
-  await expect(navigation).toHaveAttribute('data-placed', 'true')
+  await expect(page.locator('[data-kart-scene]')).toHaveAttribute('data-status', 'ready')
   await navigation.getByRole('link', { name: 'Experience', exact: true }).press('Enter')
   await expect(page).toHaveURL('./#experience')
   await expect(page.getByRole('heading', { name: 'Experience', exact: true })).toBeFocused()
