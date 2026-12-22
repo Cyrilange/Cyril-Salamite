@@ -13,7 +13,7 @@ npm run check
 npm run dev
 ```
 
-Le site local est accessible sur `http://localhost:5173/Cyril-Salamite/`. `npm run check` exécute ESLint, TypeScript et les tests Playwright sur un build de production. Les scénarios couvrent la navigation, les ressources et les liens du portfolio dans Chromium avec des tailles d’écran ordinateur et mobile.
+Le site local est accessible sur `http://localhost:5173/Cyril-Salamite/`. `npm run check` exécute ESLint, TypeScript et les tests Playwright sur un build de production. Les scénarios couvrent la navigation, le kart Three.js, le repli sans WebGL et les liens du portfolio dans Chromium avec des tailles d’écran ordinateur et mobile.
 
 GitHub Actions lance les mêmes vérifications sur les pull requests et les pushs sur `main`.
 

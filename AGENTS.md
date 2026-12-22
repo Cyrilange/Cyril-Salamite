@@ -2,6 +2,8 @@
 
 Le site statique React, TypeScript et Vite se trouve dans `frontend/`. Garde les textes du portfolio en anglais et utilise les sources fournies par le propriétaire pour les expériences et les projets.
 
+Le thème Tailwind CSS est défini dans `frontend/src/index.css`. Les liens du menu utilisent des ancres HTML et pilotent la scène Three.js du kart. Le menu doit rester utilisable quand WebGL est indisponible.
+
 ## Vérifications
 
 - Utilise la version de Node indiquée dans `.nvmrc`. Depuis `frontend/`, installe les dépendances avec `npm ci` et Chromium avec `npx playwright install chromium`.

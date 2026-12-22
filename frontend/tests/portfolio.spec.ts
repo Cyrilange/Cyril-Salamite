@@ -1,11 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-test.beforeEach(async ({ page }) => {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css', body: '' }),
-  )
-})
-
 test('loads the production site and its favicon', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -28,7 +22,7 @@ test('navigates to each section on the portfolio page', async ({ page }) => {
   const navigation = page.getByRole('navigation', { name: 'Portfolio' })
   const sections = [
     { name: 'About', hash: '#about' },
-    { name: 'Work Experience', hash: '#experience' },
+    { name: 'Experience', hash: '#experience' },
     { name: 'Projects', hash: '#projects' },
   ]
 
@@ -36,7 +30,32 @@ test('navigates to each section on the portfolio page', async ({ page }) => {
     await navigation.getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveURL(`./${hash}`)
     await expect(page.locator(hash)).toBeInViewport()
+    await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'location')
   }
+})
+
+test('drives the kart to the selected menu section', async ({ page }) => {
+  await page.goto('./')
+  const kart = page.locator('[data-kart-scene]')
+  await expect(kart).toHaveAttribute('data-status', 'ready')
+  await expect(kart).toHaveAttribute('data-stop', 'about')
+
+  const navigation = page.getByRole('navigation', { name: 'Portfolio' })
+  await navigation.getByRole('link', { name: 'Projects', exact: true }).click()
+  await expect(kart).toHaveAttribute('data-stop', 'projects')
+  await navigation.getByRole('link', { name: 'Experience', exact: true }).click()
+  await expect(kart).toHaveAttribute('data-stop', 'experience')
+})
+
+test('keeps the portfolio navigable when WebGL is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: () => null })
+  })
+  await page.goto('./')
+  await expect(page.locator('[data-kart-scene]')).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Cyril Salamite' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Portfolio' }).getByRole('link', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeInViewport()
 })
 
 test('opens a bookmarked section directly', async ({ page }) => {

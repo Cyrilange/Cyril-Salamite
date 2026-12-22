@@ -1,32 +1,22 @@
-import './navbar.css'
+import { sections, type SectionId } from '../sections'
 
-function Navbar() {
-	return (
-		<header className="contain">
-		<div className="container-port hidden sm:flex">
-		<div className="hero-card">
-			<h1 className="hero-title">Cyril Salamite</h1>
-			<h4 className="hero-subtitle">Full stack Developer</h4>
-			<h6 className="gitLink">
-			<a
-				href="https://github.com/Cyrilange"
-				target="_blank"
-				rel="noopener noreferrer"
-			>
-				Github
-			</a>
-			</h6>
-		</div>
-		</div>
-			<nav aria-label="Portfolio">
-				<ul className="list">
-					<li><a href="#about">About</a></li>
-					<li><a href="#projects">Projects</a></li>
-					<li><a href="#experience">Work Experience</a></li>
-				</ul>
-			</nav>
-		</header>
-	)
+export default function Navbar({ section }: { section: SectionId | undefined }) {
+  return (
+    <header className="site-header">
+      <div className="frame flex min-h-16 items-center justify-between gap-3">
+        <a className="wordmark" href="#main" aria-label="Cyril Salamite, home">CS<span aria-hidden="true">.</span></a>
+        <nav aria-label="Portfolio">
+          <ul className="flex items-center gap-3 sm:gap-7">
+            {sections.map(({ id, label }) => (
+              <li key={id}>
+                <a className="nav-link" href={`#${id}`} aria-current={section === id ? 'location' : undefined}>
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+  )
 }
-
-export default Navbar
