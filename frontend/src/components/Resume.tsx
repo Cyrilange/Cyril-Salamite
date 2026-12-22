@@ -4,6 +4,14 @@ import { useEffect, useRef } from "react";
 
 const experiences = [
   {
+    title: "Data Analyst",
+    company: "Venty",
+    period: "Nov 16, 2026 – Present",
+    desc: "Analyze and consolidate data from databases and Excel files, automate data processing and reporting, and build AI applications using locally run models and AI APIs.",
+    tags: ["Python", "SQL", "Automation", "Applied AI"],
+    type: "work",
+  },
+  {
     title: "Blockchain Support Service",
     company: "Binance",
     period: "Dec 2022 – Dec 2023",
@@ -30,6 +38,24 @@ const experiences = [
 ];
 
 const projects = [
+  {
+    title: "RAG Against the Machine",
+    company: "42 Project",
+    period: "Applied AI",
+    desc: "A question-answering tool for the vLLM documentation and source code. SQLite FTS5 retrieves relevant passages, and a local Qwen3 model generates answers grounded in those passages on CPU.",
+    tags: ["Python", "RAG", "SQLite FTS5", "Qwen3"],
+    type: "project",
+    link: "https://github.com/Cyrilange/RAG-against-the-machine",
+  },
+  {
+    title: "TokenZswap",
+    company: "42 Project",
+    period: "Full-Stack Web3",
+    desc: "A decentralized exchange with token swaps, a liquidity pool, and a fixed-price NFT marketplace. Built with Solidity and a React interface, with a local Anvil setup and a Sepolia testnet demo.",
+    tags: ["Solidity", "Foundry", "React", "Ethereum"],
+    type: "project",
+    link: "https://github.com/Cyrilange/TokenZswap",
+  },
   {
     title: "Kamachasi Invercion",
     company: "Kamachasi",
@@ -89,7 +115,9 @@ const projects = [
 
 ];
 
-function Card({ item, index }: { item: typeof experiences[0]; index: number }) {
+type ResumeItem = (typeof experiences)[number] & { link?: string };
+
+function Card({ item, index }: { item: ResumeItem; index: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const isRight = index % 2 === 1;
 
@@ -126,7 +154,7 @@ function Card({ item, index }: { item: typeof experiences[0]; index: number }) {
       }}
     >
        <a
-        href={(item as any).link}
+        href={item.link}
         target="_blank"
         rel="noopener noreferrer"
         style={{ textDecoration: "none" }}
@@ -212,18 +240,6 @@ function Card({ item, index }: { item: typeof experiences[0]; index: number }) {
 }
 
 export default function Resume() {
-  useEffect(() => {
-
-    const hash = window.location.hash;
-    if (hash === '#about') {
-      setTimeout(() => {
-        const element = document.getElementById('about');
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 100)
-    }
-  }, []);
   return (
     <section style={{ padding: "80px 0", maxWidth: "900px", margin: "0 auto" }}>
 
@@ -263,9 +279,9 @@ export default function Resume() {
         margin: "48px 16px",
       }}>
         <div style={{ flex: 1, height: "1px", background: "rgba(255,204,0,0.15)" }} />
-        <span id="projects" style={{ fontSize: "11px", letterSpacing: "0.3em", color: "#ffcc00", textTransform: "uppercase", fontWeight: 700 }}>
+        <h2 id="projects" style={{ fontSize: "11px", letterSpacing: "0.3em", color: "#ffcc00", textTransform: "uppercase", fontWeight: 700 }}>
           Projects
-        </span>
+        </h2>
         <div style={{ flex: 1, height: "1px", background: "rgba(255,204,0,0.15)" }} />
       </div>
 

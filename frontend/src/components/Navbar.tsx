@@ -1,16 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom'
 import './navbar.css'
 
 function Navbar() {
-	const navigate = useNavigate();
-
-	const scrollTo = (id: string) => {
-		navigate('/');
-		setTimeout(() => {
-			document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-		}, 150);
-	};
-
 	return (
 		<header className="contain">
 		<div className="container-port hidden sm:flex">
@@ -28,11 +18,13 @@ function Navbar() {
 			</h6>
 		</div>
 		</div>
-			<ul className="list">
-				<li><Link to="/" onClick={() => scrollTo("about")}>About</Link></li>
-				<li><Link to="/" onClick={() => scrollTo("projects")}>Projects</Link></li>
-				<li><Link to="/" onClick={() => scrollTo("experience")}>Work Experience</Link></li>
-			</ul>
+			<nav aria-label="Portfolio">
+				<ul className="list">
+					<li><a href="#about">About</a></li>
+					<li><a href="#projects">Projects</a></li>
+					<li><a href="#experience">Work Experience</a></li>
+				</ul>
+			</nav>
 		</header>
 	)
 }

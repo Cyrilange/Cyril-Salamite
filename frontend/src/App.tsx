@@ -1,4 +1,4 @@
-
+import { useEffect } from 'react'
 import './App.css'
 
 import Navbar from './components/Navbar';
@@ -9,6 +9,11 @@ import Resume from './components/Resume';
 
 
 function App() {
+  useEffect(() => {
+    const section = document.getElementById(window.location.hash.slice(1))
+    section?.scrollIntoView({ behavior: 'instant' })
+  }, [])
+
   return (
     <>
       <Navbar />
