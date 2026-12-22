@@ -104,7 +104,7 @@ export default function Resume() {
   return (
     <>
       <section className="portfolio-section" aria-labelledby="experience">
-        <h2 id="experience" className="section-title">Experience</h2>
+        <h2 id="experience" className="section-title" tabIndex={-1}>Experience</h2>
         <ol className="divide-y divide-line border-t border-line">
           {experiences.map(({ title, company, period, desc, tags }) => (
             <li className="resume-entry" key={title}>
@@ -120,13 +120,13 @@ export default function Resume() {
         </ol>
       </section>
       <section className="portfolio-section" aria-labelledby="projects">
-        <h2 id="projects" className="section-title">Projects</h2>
+        <h2 id="projects" className="section-title" tabIndex={-1}>Projects</h2>
         <ul className="divide-y divide-line border-t border-line">
           {projects.map(({ title, company, period, desc, tags, link }) => (
             <li className="py-5" key={title}>
               <h3 className="entry-title">
                 <a className="project-link" href={link} target="_blank" rel="noopener noreferrer">
-                  {title} <span aria-hidden="true">↗</span>
+                  {title}
                 </a>
               </h3>
               <p className="mt-1 text-sm font-medium text-muted">{company} · {period}</p>

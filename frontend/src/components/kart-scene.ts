@@ -1,27 +1,32 @@
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DirectionalLight, DoubleSide,
-  Float32BufferAttribute, Group, HemisphereLight, Mesh, MeshLambertMaterial,
-  OrthographicCamera, Scene, SphereGeometry, Vector3, WebGLRenderer,
+  BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
+  CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight,
+  InstancedMesh, MathUtils, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera, PlaneGeometry,
+  Scene, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three'
-import type { SectionId } from '../sections'
+import { sections, type MapPositions, type SectionId } from '../sections'
 
 const track = new CatmullRomCurve3([
-  new Vector3(-3.3, 0, 1.65),
-  new Vector3(-0.85, 0, 1.75),
-  new Vector3(1.9, 0, 1.55),
-  new Vector3(2.95, 0, 0.1),
-  new Vector3(2.15, 0, -1.65),
-  new Vector3(-0.2, 0, -1.75),
-  new Vector3(-3.05, 0, -1.7),
-])
+  new Vector3(-6.25, 0, 1.7),
+  new Vector3(-4.6, 0, 3.65),
+  new Vector3(-1, 0, 3.25),
+  new Vector3(2.8, 0, 4.1),
+  new Vector3(5.85, 0, 2.45),
+  new Vector3(6.6, 0, -0.5),
+  new Vector3(4.5, 0, -3.1),
+  new Vector3(1.2, 0, -3.7),
+  new Vector3(-1.6, 0, -2.35),
+  new Vector3(-4.4, 0, -3.1),
+  new Vector3(-6.45, 0, -1.65),
+], true)
 
-const stops: Record<SectionId, number> = { about: 0.09, experience: 0.46, projects: 0.89 }
+const stops: Record<SectionId, number> = { about: 0.16, experience: 0.47, projects: 0.79 }
 const paint = { navy: 0x182637, blue: 0x486f98, coral: 0xf17861, paper: 0xf6e8d7, steel: 0x8aa2b9 }
 
 function ribbon(width: number, offset: number, height: number, color: number) {
   const coordinates: number[] = []
   const faces: number[] = []
-  const steps = 80
+  const steps = 144
   for (let index = 0; index <= steps; index++) {
     const point = track.getPointAt(index / steps)
     const tangent = track.getTangentAt(index / steps)
@@ -79,7 +84,57 @@ function kart() {
   return car
 }
 
-export function createKartScene(canvas: HTMLCanvasElement) {
+function landscape(scene: Scene) {
+  const ground = new Mesh(new PlaneGeometry(120, 120), new MeshLambertMaterial({ color: 0x687d83 }))
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = -0.075
+  scene.add(ground)
+
+  const lake = new Mesh(new CircleGeometry(1, 42), new MeshLambertMaterial({ color: 0x577e98 }))
+  lake.rotation.x = -Math.PI / 2
+  lake.rotation.z = 0.24
+  lake.scale.set(2.6, 1.28, 1)
+  lake.position.set(1.4, -0.06, 0.35)
+  scene.add(lake)
+
+  const route = track.getPoints(128)
+  const treePlots: Array<{ x: number; z: number; height: number }> = []
+  for (let column = -12; column <= 12; column++) {
+    for (let row = -9; row <= 9; row++) {
+      const noise = Math.sin(column * 23.7 + row * 67.2)
+      if (noise < -0.18) continue
+      const x = column * 1.32 + noise * 0.46
+      const z = row * 1.19 + Math.cos(column * 41 - row * 17) * 0.45
+      const lakeDistance = ((x - 1.4) / 3.25) ** 2 + ((z - 0.35) / 1.85) ** 2
+      if (lakeDistance < 1 || route.some((point) => (point.x - x) ** 2 + (point.z - z) ** 2 < 2.3)) continue
+      treePlots.push({ x, z, height: 0.7 + (noise + 0.2) * 0.65 })
+    }
+  }
+
+  const trunks = new InstancedMesh(
+    new CylinderGeometry(0.055, 0.085, 0.45, 5),
+    new MeshLambertMaterial({ color: 0x40545a }),
+    treePlots.length,
+  )
+  const crowns = new InstancedMesh(new ConeGeometry(0.37, 1.05, 6), new MeshLambertMaterial(), treePlots.length)
+  const tree = new Object3D()
+  const colors = [0x385b61, 0x466b69, 0x4e7273, 0x58777a]
+  treePlots.forEach(({ x, z, height }, index) => {
+    tree.scale.set(1, height, 1)
+    tree.position.set(x, height * 0.19, z)
+    tree.updateMatrix()
+    trunks.setMatrixAt(index, tree.matrix)
+    tree.scale.setScalar(height)
+    tree.rotation.y = index * 0.69
+    tree.position.y = height * 0.65
+    tree.updateMatrix()
+    crowns.setMatrixAt(index, tree.matrix)
+    crowns.setColorAt(index, new Color(colors[index % colors.length]))
+  })
+  scene.add(trunks, crowns)
+}
+
+export function createKartScene(canvas: HTMLCanvasElement, onPositions: (positions: MapPositions) => void) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null
 
@@ -87,40 +142,40 @@ export function createKartScene(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
   const scene = new Scene()
-  const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 40)
-  camera.position.set(7.5, 8.5, 10.5)
-  camera.lookAt(0, 0, 0)
+  const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 100)
 
-  const light = new DirectionalLight(0xfff0e2, 2.1)
-  light.position.set(-5, 9, 6)
-  scene.add(light, new HemisphereLight(0xe4f0ff, 0x354455, 2.1))
+  const light = new DirectionalLight(0xfff0e2, 1.65)
+  light.position.set(-6, 10, 4)
+  scene.add(light, new HemisphereLight(0xe4f0ff, 0x354455, 1.45))
+  landscape(scene)
 
-  const deck = new Mesh(new BoxGeometry(8.35, 0.35, 5.85), new MeshLambertMaterial({ color: 0x445d77 }))
-  deck.position.y = -0.24
-  scene.add(deck, ribbon(1.4, 0, 0, 0x25394f), ribbon(0.035, -0.62, 0.012, paint.paper), ribbon(0.045, 0.62, 0.012, paint.coral))
+  scene.add(
+    ribbon(2.16, 0, -0.045, 0x81949c),
+    ribbon(1.77, 0, 0, 0x293f55),
+    ribbon(0.024, -0.73, 0.012, 0xa2b4bf),
+    ribbon(0.024, 0.73, 0.012, 0xa2b4bf),
+  )
 
-  const checkpoints = Object.entries(stops).map(([id, offset]) => {
+  const checkpoints = sections.map(({ id }) => {
+    const offset = stops[id]
     const point = track.getPointAt(offset)
     const tangent = track.getTangentAt(offset)
     const pin = new Mesh(
       new CylinderGeometry(0.09, 0.12, 0.38, 12),
       new MeshLambertMaterial({ color: paint.steel }),
     )
-    pin.position.set(point.x + tangent.z, 0.18, point.z - tangent.x)
+    pin.position.set(point.x + tangent.z * 1.08, 0.2, point.z - tangent.x * 1.08)
     scene.add(pin)
     return { id, pin }
   })
 
   const car = kart()
+  car.scale.setScalar(1.12)
   scene.add(car)
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let progress = stops.about
-  let destination: SectionId = 'about'
+  let progress = 0.025
   let frame = 0
-  let startTime = 0
-  let travelFrom: number = progress
-  let initialized = false
   let direction = 1
 
   const renderCar = () => {
@@ -134,7 +189,11 @@ export function createKartScene(canvas: HTMLCanvasElement) {
     const { width, height } = canvas.getBoundingClientRect()
     if (!width || !height) return
     const aspect = width / height
-    const halfHeight = Math.max(4.15, 5.35 / aspect)
+    const portrait = aspect < 0.9
+    camera.position.set(portrait ? 13 : 1, 20, portrait ? 1.5 : 13)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const halfHeight = portrait ? Math.max(8, 4.9 / aspect) : Math.max(5.45, 8.15 / aspect)
     camera.left = -halfHeight * aspect
     camera.right = halfHeight * aspect
     camera.top = halfHeight
@@ -142,44 +201,59 @@ export function createKartScene(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
     renderCar()
+    const positions = {} as MapPositions
+    for (const { id, pin } of checkpoints) {
+      const projected = pin.position.clone().add(new Vector3(0, 0.7, 0)).project(camera)
+      const x = MathUtils.clamp((projected.x / 2 + 0.5) * width, 59, width - 59)
+      const y = MathUtils.clamp((0.5 - projected.y / 2) * height, 102, height - 57)
+      positions[id] = { x: x * 100 / width, y: y * 100 / height }
+    }
+    onPositions(positions)
   }
 
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
 
-  const animate = (now: number) => {
-    const elapsed = Math.min((now - startTime) / 760, 1)
-    progress = travelFrom + (stops[destination] - travelFrom) * (1 - (1 - elapsed) ** 3)
-    renderCar()
-    if (elapsed < 1) {
-      frame = requestAnimationFrame(animate)
-    } else {
-      canvas.dataset.stop = destination
-    }
-  }
+  canvas.dataset.stop = 'start'
 
   return {
-    moveTo(section: SectionId) {
+    moveTo(section: SectionId, onArrival: (id: SectionId) => void) {
       cancelAnimationFrame(frame)
-      destination = section
       for (const { id, pin } of checkpoints) {
         pin.material.color.setHex(id === section ? paint.coral : paint.steel)
       }
 
-      const remaining = stops[section] - progress
+      const remaining = MathUtils.euclideanModulo(stops[section] - progress + 0.5, 1) - 0.5
       if (remaining !== 0) direction = Math.sign(remaining)
 
-      if (!initialized || motion.matches || remaining === 0) {
+      const finish = () => {
         progress = stops[section]
         canvas.dataset.stop = section
         renderCar()
-      } else {
-        travelFrom = progress
-        startTime = performance.now()
-        frame = requestAnimationFrame(animate)
+        onArrival(section)
       }
-      initialized = true
+
+      if (motion.matches || Math.abs(remaining) < 0.0001) {
+        finish()
+        return
+      }
+
+      const from = progress
+      const started = performance.now()
+      const duration = 630 + Math.abs(remaining) * 1650
+      const drive = (time: number) => {
+        const elapsed = Math.min((time - started) / duration, 1)
+        if (elapsed === 1) {
+          finish()
+          return
+        }
+        const eased = elapsed * elapsed * (3 - 2 * elapsed)
+        progress = MathUtils.euclideanModulo(from + remaining * eased, 1)
+        renderCar()
+        frame = requestAnimationFrame(drive)
+      }
+      frame = requestAnimationFrame(drive)
     },
     dispose() {
       cancelAnimationFrame(frame)
@@ -187,6 +261,7 @@ export function createKartScene(canvas: HTMLCanvasElement) {
       const geometries = new Set<BufferGeometry>()
       const materials = new Set<MeshLambertMaterial>()
       scene.traverse((object) => {
+        if (object instanceof InstancedMesh) object.dispose()
         if (object instanceof Mesh) {
           geometries.add(object.geometry)
           materials.add(object.material)

@@ -1,11 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import Navbar from './components/Navbar'
+import { useEffect, useState } from 'react'
 import Home from './page/Home'
 import Footer from './components/Footer'
 import Resume from './components/Resume'
+import PortfolioMap from './components/PortfolioMap'
 import { sectionFromHash } from './sections'
-
-const KartScene = lazy(() => import('./components/KartScene'))
 
 function App() {
   const [section, setSection] = useState(sectionFromHash)
@@ -20,28 +18,14 @@ function App() {
 
   return (
     <>
-      <a href="#main" className="skip-link">Skip to content</a>
-      <Navbar section={section} />
-      <main id="main" className="portfolio-layout frame" tabIndex={-1}>
-        <div className="portfolio-intro">
-          <p className="mb-4 text-lg font-semibold text-blue md:text-xl">Data analyst &amp; full-stack developer</p>
-          <h1 className="hero-name">Cyril <span>Salamite</span></h1>
-          <p className="mt-7 max-w-[36ch] text-lg leading-relaxed text-muted md:text-xl">
-            I build tools that make data easier to work with, from automated reporting to applications powered by AI.
-          </p>
-          <a className="inline-link mt-7 w-fit" href="#projects">View projects <span aria-hidden="true">↘</span></a>
+      <a href="#about" className="skip-link">Skip to content</a>
+      <PortfolioMap section={section} />
+      <main className="portfolio-content frame">
+        <div className="portfolio-return">
+          <a className="inline-link" href="#map">Back to map</a>
         </div>
-        <div className="portfolio-illustration" aria-hidden="true">
-          <div className="kart-stage">
-            <Suspense fallback={null}>
-              <KartScene section={section ?? 'about'} />
-            </Suspense>
-          </div>
-        </div>
-        <div className="portfolio-content">
-          <Home />
-          <Resume />
-        </div>
+        <Home />
+        <Resume />
       </main>
       <Footer />
     </>
