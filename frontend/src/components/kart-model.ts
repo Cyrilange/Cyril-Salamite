@@ -1,22 +1,22 @@
 import {
   BoxGeometry, CatmullRomCurve3, CylinderGeometry, Group, LatheGeometry, Mesh,
-  MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry,
-  TubeGeometry, Vector2, Vector3, type BufferGeometry, type Material,
+  MeshPhysicalMaterial, MeshStandardMaterial, MeshToonMaterial, SphereGeometry, TorusGeometry,
+  TubeGeometry, Vector2, Vector3, type BufferGeometry, type DataTexture, type Material,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 type Dimensions = [number, number, number]
 
-export function createKart() {
+export function createKart(gradientMap: DataTexture) {
   const car = new Group()
   const wheels: Group[] = []
-  const paint = new MeshPhysicalMaterial({ color: 0xae4736, metalness: 0.26, roughness: 0.3, clearcoat: 0.8 })
-  const frame = new MeshStandardMaterial({ color: 0x26343e, metalness: 0.68, roughness: 0.32 })
+  const paint = new MeshToonMaterial({ color: 0xc65337, gradientMap })
+  const frame = new MeshToonMaterial({ color: 0x344c50, gradientMap })
   const metal = new MeshStandardMaterial({ color: 0xaab7be, metalness: 0.73, roughness: 0.31 })
-  const rubber = new MeshStandardMaterial({ color: 0x161b20, roughness: 0.88 })
-  const leather = new MeshStandardMaterial({ color: 0x1d2b37, roughness: 0.82 })
-  const suit = new MeshStandardMaterial({ color: 0x42566b, roughness: 0.78 })
-  const helmet = new MeshPhysicalMaterial({ color: 0xdce6e5, metalness: 0.15, roughness: 0.29, clearcoat: 0.9 })
+  const rubber = new MeshToonMaterial({ color: 0x242622, gradientMap })
+  const leather = new MeshToonMaterial({ color: 0x263638, gradientMap })
+  const suit = new MeshToonMaterial({ color: 0x4c6c79, gradientMap })
+  const helmet = new MeshToonMaterial({ color: 0xffe7b5, gradientMap })
   const visor = new MeshPhysicalMaterial({ color: 0x202c3b, metalness: 0.76, roughness: 0.16, clearcoat: 0.85 })
   const tailLight = new MeshStandardMaterial({ color: 0xffab5e, emissive: 0xa02f0f, emissiveIntensity: 1.05, roughness: 0.3 })
 
@@ -71,8 +71,10 @@ export function createKart() {
   collar.scale.z = 0.9
   const shell = part(car, new SphereGeometry(0.237, 36, 24), helmet, [0, 0.913, -0.096])
   shell.scale.set(0.91, 1.02, 0.97)
-  const stripe = part(car, new SphereGeometry(0.239, 30, 20, 1.3, 0.4), paint, [0, 0.913, -0.096])
-  stripe.scale.copy(shell.scale)
+  for (const angle of [Math.PI / 2, Math.PI * 1.5]) {
+    const stripe = part(car, new SphereGeometry(0.239, 10, 24, angle - 0.17, 0.34), paint, [0, 0.913, -0.096])
+    stripe.scale.copy(shell.scale)
+  }
   const shield = part(car, new SphereGeometry(0.198, 32, 16, Math.PI, Math.PI), visor, [0, 0.902, 0.015])
   shield.scale.set(1.02, 0.5, 0.8)
   const steering = part(car, new TorusGeometry(0.128, 0.022, 10, 28), leather, [0, 0.49, 0.23])

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { faShare } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import kartPreview from './assets/kart-preview.webp'
 import Home from './page/Home'
 import Footer from './components/Footer'
 import Resume from './components/Resume'
@@ -26,7 +29,7 @@ function App() {
       <a href="#main" className="skip-link">Skip to content</a>
       <header className="site-header">
         <div className="frame site-bar">
-          <a className="site-mark" href="#top" aria-label="Cyril Salamite, home">CS<span>.</span></a>
+          <a className="site-mark" href="#top" aria-label="Cyril Salamite, home">C<span>S</span></a>
           <nav aria-label="Main">
             <ul>
               {navigation.map(({ href, label }) => (
@@ -50,6 +53,11 @@ function App() {
               <a className="contact-button" href="#contact">Get in touch</a>
               <a className="work-button" href="#projects">View work</a>
             </div>
+            <a className="kart-link" href="#map">
+              <img src={kartPreview} alt="" width="560" height="400" />
+              Explore by kart
+              <span aria-hidden="true"><FontAwesomeIcon icon={faShare} /></span>
+            </a>
           </div>
           <div className="profile-services">
             <h2>How I can help</h2>
@@ -58,7 +66,6 @@ function App() {
               <div><dt>Applied AI</dt><dd>Build tools around your data using local models or AI APIs.</dd></div>
               <div><dt>Web and mobile development</dt><dd>Build web apps and add features to React Native applications.</dd></div>
             </dl>
-            <a className="inline-link" href="#map">Explore by kart</a>
           </div>
         </section>
         <div className="portfolio-content frame">

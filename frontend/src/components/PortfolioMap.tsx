@@ -57,18 +57,27 @@ export default function PortfolioMap() {
       id="map"
       className="portfolio-map"
       aria-labelledby="map-title"
+      onKeyDown={(event) => {
+        // Browsers can make repeated dialog cancel events non-cancelable.
+        if (event.key === 'Escape' && stop) {
+          event.preventDefault()
+          resumeCircuit()
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault()
-        if (stop) resumeCircuit()
+        if (stop && event.cancelable) resumeCircuit()
         else closeMap()
       }}
     >
       <Suspense fallback={null}>
-        <KartScene destination={destination} onReady={enableKart} onArrival={arrive} onUnavailable={useFallback} />
+        <KartScene destination={destination} stop={stop} onReady={enableKart} onArrival={arrive} onUnavailable={useFallback} />
       </Suspense>
       <h2 id="map-title" className="sr-only">Explore the portfolio by kart</h2>
-      <button className="map-exit" type="button" onClick={closeMap}>Exit kart</button>
-      {stop && <KartPanel key={stop} stop={stop} onResume={resumeCircuit} />}
+      <button className="map-exit" type="button" aria-label="Return to Portfolio" onClick={closeMap}>
+        <span>Return to Portfolio</span>
+      </button>
+      {stop && <KartPanel key={stop} stop={stop} roadside={ready} onResume={resumeCircuit} />}
       <div className="map-controls">
         <nav ref={navigation} aria-label="Kart destinations" className="map-navigation">
           <ul>
@@ -89,7 +98,7 @@ export default function PortfolioMap() {
         </nav>
         {ready && (
           <p className="map-instruction" role="status">
-            {destination ? `Driving to ${kartStops.find(({ id }) => id === destination)?.label}` : 'Choose a destination'}
+            {destination ? `Driving to ${kartStops.find(({ id }) => id === destination)?.label}` : !stop && 'Choose a destination'}
           </p>
         )}
       </div>

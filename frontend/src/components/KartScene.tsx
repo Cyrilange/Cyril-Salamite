@@ -4,12 +4,13 @@ import type { KartStopId } from './kart-stops'
 
 type KartSceneProps = {
   destination?: KartStopId
+  stop?: KartStopId
   onReady: () => void
   onArrival: (section: KartStopId) => void
   onUnavailable: () => void
 }
 
-export default function KartScene({ destination, onReady, onArrival, onUnavailable }: KartSceneProps) {
+export default function KartScene({ destination, stop, onReady, onArrival, onUnavailable }: KartSceneProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createKartScene>>(null)
 
@@ -42,7 +43,8 @@ export default function KartScene({ destination, onReady, onArrival, onUnavailab
 
   useEffect(() => {
     if (destination) scene.current?.moveTo(destination, onArrival)
-  }, [destination, onArrival])
+    else if (!stop) scene.current?.dismissGuide()
+  }, [destination, onArrival, stop])
 
   return <canvas ref={canvas} data-kart-scene aria-hidden="true" />
 }
